@@ -29,9 +29,15 @@ pub struct Settings {
 }
 
 impl Settings {
+    /// `name` as the game takes it: 31 bytes at most (a longer one's
+    /// announcement the game drops), cut at a character's end.
     pub fn new(name: &str) -> Settings {
+        let mut end = name.len().min(31);
+        while !name.is_char_boundary(end) {
+            end -= 1;
+        }
         Settings {
-            name: name.to_string(),
+            name: name[..end].to_string(),
             host_name: "WarRaft".into(),
             latency: Duration::from_millis(100),
             idle: Duration::from_secs(10 * 60),

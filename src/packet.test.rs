@@ -53,3 +53,10 @@ fn reads() {
     assert_eq!(r.u32(), Some(9));
     assert_eq!(r.u8(), None);
 }
+
+#[test]
+fn names() {
+    assert_eq!(crate::Settings::new("|cff99ccffПоследние Стражи (Claude)").name.len() <= 31, true);
+    assert_eq!(crate::map::plain("|cff99ccffПоследние|r Стражи"), "Последние Стражи");
+    assert_eq!(crate::map::plain("a|b"), "a|b");
+}

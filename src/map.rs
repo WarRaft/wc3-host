@@ -115,6 +115,26 @@ impl Map {
     }
 }
 
+/// A text without the game's colour codes (`|cAARRGGBB`, `|r`).
+pub fn plain(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find('|') {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + 1..];
+        if (after.starts_with('c') || after.starts_with('C')) && after.len() >= 9 && after[1..9].bytes().all(|b| b.is_ascii_hexdigit()) {
+            rest = &after[9..];
+        } else if after.starts_with('r') || after.starts_with('R') {
+            rest = &after[1..];
+        } else {
+            out.push('|');
+            rest = after;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /// A `TRIGSTR_<n>` as its text in the map's `war3map.wts` (`STRING <n>`,
 /// then the text between `{` and `}`); anything else as it is.
 fn trigstr(s: &str, wts: Option<&[u8]>) -> String {
