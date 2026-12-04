@@ -7,6 +7,8 @@ builds it into its one binary and gives it its WebSockets' bytes
 ([wc3-launcher](https://github.com/WarRaft/wc3-launcher) carries the
 game's TCP to them); a test gives it a TCP socket.
 
+`Game::end` ends a game (a lobby elsewhere given up).
+
 ## What it does
 
 - **The map** (`map.rs`): its bytes, the file's CRC-32, and what the game

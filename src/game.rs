@@ -106,6 +106,7 @@ enum Event {
     Packet(u32, Vec<u8>),
     Closed(u32),
     Start,
+    End,
 }
 
 impl Game {
@@ -184,6 +185,11 @@ impl Game {
     /// The owner's start, as `!start` in the lobby's chat.
     pub fn start(&self) {
         let _ = self.tx.send(Event::Start);
+    }
+
+    /// Ends the game (a lobby elsewhere given up: its players gone).
+    pub fn end(&self) {
+        let _ = self.tx.send(Event::End);
     }
 
     pub fn status(&self) -> Status {
@@ -296,6 +302,15 @@ impl Host {
             Event::Packet(id, p) => self.packet(id, &p),
             Event::Closed(id) => self.drop_conn(id, packet::LEFT_DISCONNECT),
             Event::Start => self.start(),
+            Event::End => {
+                for c in self.conns.values() {
+                    c.reader.abort();
+                }
+                self.conns.clear();
+                self.players.clear();
+                self.state = State::Over;
+                self.publish();
+            }
         }
     }
 
