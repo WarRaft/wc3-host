@@ -104,7 +104,7 @@ impl Map {
             height: info.playable_height as u16,
             options: info.flags,
             slots,
-            name: info.name.clone(),
+            name: trigstr(&info.name, read("war3map.wts").as_deref()),
         })
     }
 
@@ -113,6 +113,29 @@ impl Map {
     pub fn game_flags(&self) -> u32 {
         0x0000_0002 | 0x0000_0800 | 0x0000_4000 | 0x0006_0000
     }
+}
+
+/// A `TRIGSTR_<n>` as its text in the map's `war3map.wts` (`STRING <n>`,
+/// then the text between `{` and `}`); anything else as it is.
+fn trigstr(s: &str, wts: Option<&[u8]>) -> String {
+    let (Some(n), Some(wts)) = (s.strip_prefix("TRIGSTR_").and_then(|n| n.parse::<u32>().ok()), wts) else { return s.to_string() };
+    let text = String::from_utf8_lossy(wts.strip_prefix(b"\xEF\xBB\xBF".as_slice()).unwrap_or(wts)).into_owned();
+    let mut lines = text.lines();
+    while let Some(l) = lines.next() {
+        if l.trim().strip_prefix("STRING ").and_then(|k| k.trim().parse::<u32>().ok()) == Some(n) {
+            let mut out = Vec::new();
+            let mut inside = false;
+            for l in lines.by_ref() {
+                match l.trim() {
+                    "{" if !inside => inside = true,
+                    "}" if inside => return out.join("\n"),
+                    _ if inside => out.push(l),
+                    _ => {}
+                }
+            }
+        }
+    }
+    s.to_string()
 }
 
 /// The lobby's slots as the map's players and forces make them: a human
