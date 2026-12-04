@@ -26,7 +26,7 @@ game's TCP to them); a test gives it a TCP socket.
   allows; the chat passed on. The owner (a connection marked so) starts
   it: `!start` in the chat or `Game::start`; not before everyone has the
   map.
-- **The game**: a 5 s countdown, the loading (each player's end told to
+- **The game**: a 5 s countdown (`Settings::countdown`; none when the lobby and its countdown were elsewhere, the launcher's), the loading (each player's end told to
   all), then a turn each 100 ms with the actions sent in it (split as the
   game splits them past 1452 bytes). A player more than 50 turns behind
   stops the game (the game's lag screen) till they're within 25, dropped

@@ -23,6 +23,10 @@ pub struct Settings {
     pub latency: Duration,
     /// How long a lobby lasts with nobody in it (also before the first).
     pub idle: Duration,
+    /// The game's countdown, 5 s as a game's own (none when the lobby was
+    /// elsewhere, its countdown done there: the players' games come in to
+    /// play, from the main menu).
+    pub countdown: Duration,
     /// What the game's LAN list knows it by.
     pub host_counter: u32,
     pub entry_key: u32,
@@ -41,6 +45,7 @@ impl Settings {
             host_name: "WarRaft".into(),
             latency: Duration::from_millis(100),
             idle: Duration::from_secs(10 * 60),
+            countdown: Duration::from_secs(5),
             host_counter: random() as u32 & 0x0FFF_FFFF | 1,
             entry_key: random() as u32,
         }
@@ -242,7 +247,6 @@ const SYNC_LIMIT: u32 = 50;
 const LAG_MAX: Duration = Duration::from_secs(60);
 /// The map's bytes sent ahead of what a player says it has.
 const DOWNLOAD_AHEAD: u32 = (packet::MAP_PART * 64) as u32;
-const COUNTDOWN: Duration = Duration::from_secs(5);
 
 struct Host {
     map: Arc<Map>,
@@ -631,7 +635,7 @@ impl Host {
                 }
             }
             State::Countdown => {
-                if self.countdown.is_some_and(|t| now - t >= COUNTDOWN) {
+                if self.countdown.is_some_and(|t| now - t >= self.settings.countdown) {
                     self.send_all(&packet::Out::new(packet::COUNTDOWN_END).done());
                     self.state = State::Loading;
                     self.publish();
