@@ -1,7 +1,9 @@
 //! A game hosted on this machine's network, to try the bot with the game
 //! itself: `wc3-host <map> <folder with common.j, blizzard.j> [name]`.
 //! The game is announced to this machine's UDP 6112 (Local Area Network's list) and
-//! joined at TCP 6113. Anyone in it starts it (`!start`).
+//! joined at TCP 6113. Anyone in it starts it (`!start`); with
+//! `WC3HOST_AUTOSTART=1` it starts once someone's in it with the map (a
+//! game that joined with no menu: `wc3-run`'s `WC3RUN_JOIN`).
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -32,7 +34,11 @@ async fn main() {
         loop {
             let p = g.gameinfo(port);
             let _ = udp.send_to(&p, "127.0.0.1:6112");
-            println!("{:?}", g.status());
+            let st = g.status();
+            println!("{st:?}");
+            if std::env::var("WC3HOST_AUTOSTART").is_ok_and(|v| v == "1") && !st.players.is_empty() {
+                g.start();
+            }
             tokio::time::sleep(Duration::from_secs(3)).await;
         }
     });
