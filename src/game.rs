@@ -107,6 +107,7 @@ enum Event {
     Closed(u32),
     Start,
     End,
+    Arrange(Box<crate::Lobby>),
 }
 
 impl Game {
@@ -134,6 +135,7 @@ impl Game {
             empty_since: Some(Instant::now()),
             last_ping: Instant::now(),
             slots_dirty: false,
+            places: Vec::new(),
             status: status_tx,
         };
         tokio::spawn(host.run(rx));
@@ -185,6 +187,13 @@ impl Game {
     /// The owner's start, as `!start` in the lobby's chat.
     pub fn start(&self) {
         let _ = self.tx.send(Event::Start);
+    }
+
+    /// The lobby kept elsewhere (the site's) as it's left: its slots the
+    /// game's, each of its players joining into the slot of their name
+    /// (one not in it: a slot nobody's). Before the players join.
+    pub fn arrange(&self, lobby: &crate::Lobby) {
+        let _ = self.tx.send(Event::Arrange(Box::new(lobby.clone())));
     }
 
     /// Ends the game (a lobby elsewhere given up: its players gone).
@@ -271,6 +280,8 @@ struct Host {
     empty_since: Option<Instant>,
     last_ping: Instant,
     slots_dirty: bool,
+    /// Each slot's player by name ([`Game::arrange`]); empty: any slot.
+    places: Vec<Option<String>>,
     status: watch::Sender<Status>,
 }
 
@@ -302,6 +313,13 @@ impl Host {
             Event::Packet(id, p) => self.packet(id, &p),
             Event::Closed(id) => self.drop_conn(id, packet::LEFT_DISCONNECT),
             Event::Start => self.start(),
+            Event::Arrange(l) => {
+                if self.state == State::Lobby && self.players.is_empty() {
+                    self.slots = packet::Slots { seed: self.slots.seed, ..l.slots };
+                    self.places = l.names;
+                    self.publish();
+                }
+            }
             Event::End => {
                 for c in self.conns.values() {
                     c.reader.abort();
@@ -424,7 +442,13 @@ impl Host {
         if counter != Some(self.settings.host_counter) || name.is_empty() || name.len() > 15 || self.players.iter().any(|p| p.name.eq_ignore_ascii_case(&name)) {
             return reject(packet::REJECT_FULL);
         }
-        let Some(slot) = self.slots.slots.iter().position(|s| s.status == packet::SLOT_OPEN && s.computer == 0) else {
+        let open = |i: usize| self.slots.slots[i].status == packet::SLOT_OPEN && self.slots.slots[i].computer == 0;
+        let mine = self.places.iter().position(|n| n.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(&name)));
+        let slot = match mine {
+            Some(i) => Some(i).filter(|&i| open(i)),
+            None => (0..self.slots.slots.len()).find(|&i| open(i) && self.places.get(i).is_none_or(Option::is_none)),
+        };
+        let Some(slot) = slot else {
             return reject(packet::REJECT_FULL);
         };
         let Some(pid) = self.free_pid() else { return reject(packet::REJECT_FULL) };

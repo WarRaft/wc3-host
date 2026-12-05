@@ -28,6 +28,18 @@ game's TCP to them); a test gives it a TCP socket.
   allows; the chat passed on. The owner (a connection marked so) starts
   it: `!start` in the chat or `Game::start`; not before everyone has the
   map.
+- **A lobby kept elsewhere** (`lobby.rs`, `Lobby`): the slots, a
+  player's name in each and what each chose, changed as the game's lobby
+  allows by the map's layout (melee: team, a colour no other slot has,
+  race, handicap; custom forces: the team by moving to an open slot of
+  that force, the race if the map lets it be chosen, handicap; fixed
+  player settings: the slot and handicap only); a slot without a player
+  made open, closed or a computer (easy, normal, insane). The site keeps
+  one for each game; `Game::arrange` gives it to the game before anyone
+  joins, and a player joining takes the slot of their name (any case),
+  else the first open one nobody's name is in.
+- `map::info`: what a list of maps shows of a map (its w3i's name,
+  author, description, players, layout and forces), quick: no checksums.
 - **The game**: a 5 s countdown (`Settings::countdown`; none when the lobby and its countdown were elsewhere, the launcher's), the loading (each player's end told to
   all), then a turn each 100 ms with the actions sent in it (split as the
   game splits them past 1452 bytes). A player more than 50 turns behind

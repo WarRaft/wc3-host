@@ -3,8 +3,10 @@
 //! the site gives it WebSockets' bytes, a test a TCP socket.
 
 pub mod game;
+pub mod lobby;
 pub mod map;
 pub mod packet;
 
 pub use game::{Game, Settings, State, Status};
-pub use map::{Map, Scripts};
+pub use lobby::{Change, Kind, Lobby};
+pub use map::{Info, Map, Scripts};

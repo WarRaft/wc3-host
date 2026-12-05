@@ -39,6 +39,41 @@ pub struct Map {
     pub slots: Slots,
     /// The map's name (its w3i's; a `TRIGSTR_` as it is).
     pub name: String,
+    /// Its forces' names (custom forces; the teams of the slots by number).
+    pub forces: Vec<String>,
+}
+
+/// What a list of maps shows of one, read from its `war3map.w3i` (and
+/// `war3map.wts`) alone: no checksums, quick.
+#[derive(Clone, Debug)]
+pub struct Info {
+    /// Its name, author, description (their colour codes taken out).
+    pub name: String,
+    pub author: String,
+    pub description: String,
+    /// The slots a player may take, and all of the lobby's slots.
+    pub players: usize,
+    pub slots: Slots,
+    pub forces: Vec<String>,
+}
+
+/// A map's [`Info`].
+pub fn info(file: &Path) -> Result<Info, String> {
+    let mpq = MpqArchive::open(file).map_err(|e| format!("{}: not a map ({e})", file.display()))?;
+    let read = |name: &str| mpq.read_file(name).ok().filter(|b| !b.is_empty());
+    let w3i = read("war3map.w3i").ok_or("no war3map.w3i in the map")?;
+    let info = w3i_rs::parse(&w3i).map_err(|e| format!("war3map.w3i: {e}"))?;
+    let wts = read("war3map.wts");
+    let text = |s: &str| plain(&trigstr(s, wts.as_deref()));
+    let slots = slots(&info);
+    Ok(Info {
+        name: text(&info.name),
+        author: text(&info.author),
+        description: text(&info.description),
+        players: slots.slots.iter().filter(|s| s.status == packet::SLOT_OPEN && s.computer == 0).count(),
+        slots,
+        forces: info.forces.iter().map(|f| text(&f.name)).collect(),
+    })
 }
 
 /// The map flags (w3i) the lobby reads.
@@ -105,6 +140,7 @@ impl Map {
             options: info.flags,
             slots,
             name: trigstr(&info.name, read("war3map.wts").as_deref()),
+            forces: info.forces.iter().map(|f| plain(&trigstr(&f.name, read("war3map.wts").as_deref()))).collect(),
         })
     }
 
