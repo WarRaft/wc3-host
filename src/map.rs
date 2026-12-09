@@ -76,6 +76,28 @@ pub fn info(file: &Path) -> Result<Info, String> {
     })
 }
 
+/// The map's name as the lobby shows it: its header's (`HM3W`, 4 bytes,
+/// the name), colour codes and line breaks taken off; '' if none.
+pub fn header_name(file: &Path) -> String {
+    use std::io::Read;
+    let mut head = vec![0u8; 512];
+    let n = std::fs::File::open(file).and_then(|mut f| f.read(&mut head)).unwrap_or(0);
+    head.truncate(n);
+    if head.len() < 9 || &head[..4] != b"HM3W" {
+        return String::new();
+    }
+    let raw = &head[8..];
+    let end = raw.iter().position(|&b| b == 0).unwrap_or(raw.len());
+    plain(&String::from_utf8_lossy(&raw[..end]).replace("|n", " ").replace("|N", " ")).split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The map's picture `stem` (`war3mapPreview`, `war3mapMap`) as the game
+/// finds it (.dds, .tga, .blp, the first there): its name and bytes.
+pub fn picture(file: &Path, stem: &str) -> Option<(String, Vec<u8>)> {
+    let mpq = MpqArchive::open(file).ok()?;
+    ["dds", "tga", "blp"].iter().map(|ext| format!("{stem}.{ext}")).find(|n| mpq.has_file(n)).and_then(|n| mpq.read_file(&n).ok().filter(|b| !b.is_empty()).map(|b| (n, b)))
+}
+
 /// The map flags (w3i) the lobby reads.
 const MELEE: u32 = 0x04;
 const FIXED_PLAYER_SETTINGS: u32 = 0x20;
