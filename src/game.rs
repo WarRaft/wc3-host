@@ -89,6 +89,8 @@ pub struct Status {
     /// Slots a player may take, and how many of them are taken.
     pub slots: usize,
     pub taken: usize,
+    /// Turns after which the players' games differed (their checksums).
+    pub desyncs: u32,
 }
 
 /// A game being hosted. Cloned freely; the game ends on its own.
@@ -117,7 +119,7 @@ impl Game {
         let mut slots = map.slots.clone();
         slots.seed = random() as u32;
         let open = slots.slots.iter().filter(|s| s.status == packet::SLOT_OPEN).count();
-        let (status_tx, status) = watch::channel(Status { state: State::Lobby, players: vec![], slots: open, taken: 0 });
+        let (status_tx, status) = watch::channel(Status { state: State::Lobby, players: vec![], slots: open, taken: 0, desyncs: 0 });
         let settings = Arc::new(settings);
         let host = Host {
             map: map.clone(),
@@ -129,6 +131,7 @@ impl Game {
             state: State::Lobby,
             countdown: None,
             turns: 0,
+            desyncs: 0,
             actions: Vec::new(),
             lag: None,
             started: Instant::now(),
@@ -273,6 +276,7 @@ struct Host {
     state: State,
     countdown: Option<Instant>,
     turns: u32,
+    desyncs: u32,
     actions: Vec<(u8, Vec<u8>)>,
     /// Since when the game waits for players behind.
     lag: Option<Instant>,
@@ -359,6 +363,7 @@ impl Host {
             players: self.players.iter().map(|p| p.name.clone()).collect(),
             slots,
             taken: self.players.len(),
+            desyncs: self.desyncs,
         });
     }
 
@@ -736,6 +741,8 @@ impl Host {
         while !self.players.is_empty() && self.players.iter().all(|p| !p.checksums.is_empty()) {
             let sums: Vec<u32> = self.players.iter_mut().map(|p| p.checksums.pop_front().unwrap()).collect();
             if sums.iter().any(|&s| s != sums[0]) {
+                self.desyncs += 1;
+                self.publish();
                 let to: Vec<u8> = self.players.iter().map(|p| p.pid).collect();
                 if let Some(&from) = to.first() {
                     self.send_all(&packet::chat(&to, from, "Desync: the players' games differ", Some(0)));
